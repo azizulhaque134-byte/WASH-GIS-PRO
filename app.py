@@ -291,8 +291,11 @@ def backup():
 from records import register
 register(app, need, find_facility, read_facility)
 # Environment variable থেকে admin user তৈরি
-admin_name = os.environ.get("Aziz134")
-admin_pass = os.environ.get("257868")
+admin_name = (os.environ.get("ADMIN_USERNAME") or "").strip()
+admin_pass = (os.environ.get("ADMIN_PASSWORD") or "").strip()
+print("ADMIN CHECK:", "name ok" if admin_name else "NAME MISSING",
+      "|", "password ok" if admin_pass else "PASSWORD MISSING", flush=True)
+
 if admin_name and admin_pass:
     with app.app_context():
         db.create_all()
@@ -301,7 +304,7 @@ if admin_name and admin_pass:
         user.password = generate_password_hash(admin_pass)
         db.session.add(user)
         db.session.commit()
-
+        print("ADMIN READY", flush=True)
 if __name__ == "__main__":
     # Debug only when FLASK_DEBUG=1 is set
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
