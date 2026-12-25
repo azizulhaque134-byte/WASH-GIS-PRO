@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WASH GIS PRO</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-role="{{ user.role }}">
+
+<header class="header">
+    <div>
+        <h2>WASH GIS PRO</h2>
+        <p>Water, Sanitation &amp; Hygiene Infrastructure Mapping</p>
+    </div>
+    <span class="online">{{ user.username }} ({{ user.role }}) |
+        {% if user.role == 'admin' %}<a href="/backup" style="color:inherit">Backup</a> |{% endif %}
+        <a href="/report" style="color:inherit">Report</a> |
+        <a href="/logout" style="color:inherit">Logout</a></span>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h2>WASH Infrastructure Monitoring</h2>
+        <p>GPS-based Facility Mapping &amp; Monitoring Dashboard</p>
+    </section>
+
+    <section class="cards">
+        <div class="card">
+            <p>Total Facilities</p>
+            <h2 id="total">0</h2>
+        </div>
+        <div class="card">
+            <p>Deep Tube Wells</p>
+            <h2 id="dtw">0</h2>
+        </div>
+        <div class="card">
+            <p>Shallow Tube Wells</p>
+            <h2 id="stw">0</h2>
+        </div>
+        <div class="card">
+            <p>Latrines</p>
+            <h2 id="latrine">0</h2>
+        </div>
+        <div class="card">
+            <p>Bathing Cubicles</p>
+            <h2 id="bc">0</h2>
+        </div>
+    </section>
+
+    <section class="facility-section" {% if user.role == 'viewer' %}hidden{% endif %}>
+        <h2>Facility Registration</h2>
+        <form id="facilityForm">
+            <div class="form-grid">
+            <div>
+                <label for="facility_id">Facility ID *</label>
+                <input type="text" id="facility_id" placeholder="Example: DTW-001" required>
+            </div>
+            <div>
+                <label for="facility_type">Facility Type *</label>
+                <select id="facility_type" required>
+                    <option value="">Select Type</option>
+                    <option value="DTW">Deep Tube Well (DTW)</option>
+                    <option value="STW">Shallow Tube Well (STW)</option>
+                    <option value="Latrine">Latrine</option>
+                    <option value="BC">Bathing Cubicle (BC)</option>
+                </select>
+            </div>
+            <div>
+                <label for="camp">Camp</label>
+                <input type="text" id="camp" placeholder="Example: Camp-5" >
+            </div>
+            <div>
+                <label for="block">Block</label>
+                <input type="text" id="block" placeholder="Example: C" >
+            </div>
+            <div>
+                <label for="sub_block">Sub-block</label>
+                <input type="text" id="sub_block" placeholder="Example: C4" >
+            </div>
+            <div>
+                <label for="functionality">Functionality *</label>
+                <select id="functionality" required>
+                    <option value="">Select Status</option>
+                    <option value="Functional">Functional</option>
+                    <option value="Minor Issue">Minor Issue</option>
+                    <option value="Non-functional">Non-functional</option>
+                </select>
+            </div>
+            <div>
+                <label for="latitude">Latitude *</label>
+                <input type="number" id="latitude" placeholder="Example: 21.234567" step="any" required>
+            </div>
+            <div>
+                <label for="longitude">Longitude *</label>
+                <input type="number" id="longitude" placeholder="Example: 92.123456" step="any" required>
+            </div>
+            <div>
+                <label>GPS</label>
+                <button type="button" id="gpsBtn">📍 Amar location</button>
+            </div>
+
+            <div>
+                <label for="photo">Photo (JPG/PNG, max 5 MB)</label>
+                <input type="file" id="photo" accept="image/jpeg,image/png">
+            </div>
+
+            <div class="full-width">
+                <label for="remarks">Remarks</label>
+                <textarea id="remarks" placeholder="Enter facility remarks"></textarea>
+            </div>
+            </div>
+            <button type="submit" id="saveFacilityBtn">Save Facility</button>
+            <button type="reset" id="cancelEditBtn" hidden>Cancel Edit</button>
+            <p id="formMessage"></p>
+        </form>
+    </section>
+
+    <section class="map-section">
+        <div class="map-heading">
+            <h3>Interactive Facility Map</h3>
+            <p>GPS-based WASH Infrastructure Locations</p>
+        </div>
+
+        <div class="form-grid">
+            <div>
+                <label for="filterType">Filter: Type</label>
+                <select id="filterType"><option value="">All</option></select>
+            </div>
+
+            <div>
+                <label for="filterCamp">Filter: Camp</label>
+                <select id="filterCamp"><option value="">All</option></select>
+            </div>
+            <div>
+                <label for="filterBlock">Filter: Block</label>
+                <select id="filterBlock"><option value="">All</option></select>
+            </div>
+            <div>
+                <label for="filterSubBlock">Filter: Sub-block</label>
+                <select id="filterSubBlock"><option value="">All</option></select>
+            </div>
+            <div>
+                <label for="filterStatus">Filter: Status</label>
+                <select id="filterStatus"><option value="">All</option></select>
+            </div>
+        </div>
+        <p id="statusSummary"></p>
+
+        <p><input type="search" id="search" placeholder="Facility ID">
+        <button type="button" id="searchBtn">Search</button></p>
+        <button type="button" id="exportBtn">Export Excel</button>
+
+        <div id="map"></div>
+
+        <div class="legend">
+            <span>🟢 Functional</span>
+            <span>🟡 Minor Issue</span>
+            <span>🔴 Non-functional</span>
+        </div>
+    </section>
+
+    <footer>WASH GIS PRO | Infrastructure Monitoring System</footer>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+</body>
+</html>
