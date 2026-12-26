@@ -39,15 +39,23 @@ def clean(value):
     return str(value or "").strip()
 
 
+# Login is disabled: everyone enters as "Guest"
+# "admin" = full access, "field" = no delete, import or backup
+GUEST_ROLE = "admin"
+
+
 def need(*roles):
     def wrap(view):
         @wraps(view)
         def inner(*args, **kwargs):
-            user = db.session.get(User, session.get("user_id", 0))
+            user = User.query.filter_by(username="Guest").first()
             if not user:
-                if request.path.startswith("/api/"):
-                    return jsonify({"message": "Please log in"}), 401
-                return redirect(url_for("login"))
+                user = User(username="Guest", password=generate_password_hash(secrets.token_hex(16)))
+            if user.role != GUEST_ROLE:
+                user.role = GUEST_ROLE
+                db.session.add(user)
+                db.session.commit()
+            session["user_id"] = user.id
             if roles and user.role not in roles:
                 return jsonify({"message": "Permission denied"}), 403
             return view(*args, **kwargs)
@@ -66,22 +74,10 @@ def add_user(username, role, password):
     db.session.commit()
     print("User saved")
 
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    message = ""
-    if request.method == "POST":
-        user = User.query.filter_by(username=request.form.get("username", "")).first()
-        if user and check_password_hash(user.password, request.form.get("password", "")):
-            session.clear()
-            session["user_id"] = user.id
-            return redirect(url_for("home"))
-        message = "Wrong username or password"
-    return render_template("login.html", message=message)
-
+@app.route("/login")
 @app.route("/logout")
-def logout():
-    session.clear()
-    return redirect(url_for("login"))
+def login():
+    return redirect(url_for("home"))
 
 @app.route("/")
 @need()
@@ -290,21 +286,8 @@ def backup():
 
 from records import register
 register(app, need, find_facility, read_facility)
-# Environment variable থেকে admin user তৈরি
-admin_name = (os.environ.get("ADMIN_USERNAME") or "").strip()
-admin_pass = (os.environ.get("ADMIN_PASSWORD") or "").strip()
-print("ADMIN CHECK:", "name ok" if admin_name else "NAME MISSING",
-      "|", "password ok" if admin_pass else "PASSWORD MISSING", flush=True)
 
-if admin_name and admin_pass:
-    with app.app_context():
-        db.create_all()
-        user = User.query.filter_by(username=admin_name).first() or User(username=admin_name)
-        user.role = "admin"
-        user.password = generate_password_hash(admin_pass)
-        db.session.add(user)
-        db.session.commit()
-        print("ADMIN READY", flush=True)
 if __name__ == "__main__":
     # Debug only when FLASK_DEBUG=1 is set
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
+
